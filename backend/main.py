@@ -1,21 +1,13 @@
+from __future__ import annotations
+
 from fastapi import FastAPI
-from pydantic import BaseModel
 
-app = FastAPI(title="Math Tutor Agent BE")
+from routes import router as api_router
 
-class ChatQuery(BaseModel):
-    message: str
-    thread_id: str
-
-@app.post("/api/chat")
-async def chat_endpoint(payload: ChatQuery):
-    # This is where your compiled LangGraph instance will live:
-    # response = await graph.ainvoke({"messages": [("user", payload.message)]})
-    
-    # Mocking the decoupled backend calculation response for now
-    simulated_agent_reply = f"Backend received: '{payload.message}' for thread {payload.thread_id}."
-    return {"status": "success", "reply": simulated_agent_reply}
+app = FastAPI(title="LangGraph Agent BE", version="0.1.0")
+app.include_router(api_router)
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
