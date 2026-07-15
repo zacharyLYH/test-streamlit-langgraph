@@ -85,8 +85,16 @@ async def chat(payload: ChatRequest) -> ChatResponse:
     thread_id: str = payload.thread_id or str(uuid.uuid4())
     config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
 
+    if payload.image and payload.image_media_type:
+        user_message = HumanMessage(content=[
+            {"type": "text", "text": payload.message},
+            {"type": "image_url", "image_url": {"url": f"data:{payload.image_media_type};base64,{payload.image}"}},
+        ])
+    else:
+        user_message = HumanMessage(content=payload.message)
+
     initial_state: dict[str, Any] = {
-        "messages": [HumanMessage(content=payload.message)],
+        "messages": [user_message],
         "category": "",
     }
 

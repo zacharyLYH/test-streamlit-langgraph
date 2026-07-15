@@ -35,6 +35,8 @@ class RouteCategory(str, Enum):
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, description="User message")
     thread_id: str | None = Field(default=None, description="Conversation thread ID for checkpointing")
+    image: str | None = Field(default=None, description="Base64-encoded image data")
+    image_media_type: str | None = Field(default=None, description="Image MIME type, e.g. image/jpeg")
 
 
 class ToolCallInfo(BaseModel):

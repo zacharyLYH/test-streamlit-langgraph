@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+
 import httpx
 import streamlit as st
 
@@ -103,6 +105,12 @@ with tab_chat:
         avatar = "🧑" if msg["role"] == "user" else "🤖"
         with st.chat_message(msg["role"], avatar=avatar):
             st.markdown(msg["content"])
+            if msg.get("image") and msg.get("image_media_type"):
+                st.image(
+                    base64.b64decode(msg["image"]),
+                    caption="Attached image",
+                    use_container_width=True,
+                )
             if msg.get("tool_calls"):
                 with st.expander(f"🔧 {len(msg['tool_calls'])} tool call(s)"):
                     for tc in msg["tool_calls"]:
@@ -112,23 +120,56 @@ with tab_chat:
             if msg.get("node"):
                 st.caption(f"Routed via: `{msg['node']}` | Tokens: {msg.get('total_tokens', '?')}")
 
-    user_input: str | None = st.chat_input("Ask me anything — math, code, or general…")
+    col_input, col_upload = st.columns([3, 1])
+    with col_upload:
+        uploaded_file = st.file_uploader(
+            "Attach image",
+            type=["jpg", "jpeg", "png", "gif", "webp"],
+            accept_multiple_files=False,
+            key="image_uploader",
+        )
+        if uploaded_file is not None:
+            if uploaded_file.size > 10 * 1024 * 1024:
+                st.error("Image must be ≤ 10 MB")
+                uploaded_file = None
+            else:
+                st.image(uploaded_file, caption="Attached image", use_container_width=True)
+
+    with col_input:
+        user_input: str | None = st.chat_input("Ask me anything — math, code, or general…")
 
     if user_input:
-        st.session_state.messages.append({"role": "user", "content": user_input})
+        image_b64: str | None = None
+        image_media_type: str | None = None
+        if uploaded_file is not None:
+            image_b64 = base64.b64encode(uploaded_file.read()).decode("utf-8")
+            image_media_type = uploaded_file.type
+
+        st.session_state.messages.append({
+            "role": "user",
+            "content": user_input,
+            "image": image_b64,
+            "image_media_type": image_media_type,
+        })
         with st.chat_message("user", avatar="🧑"):
             st.markdown(user_input)
+            if uploaded_file is not None:
+                st.image(uploaded_file, caption="Attached image", use_container_width=True)
 
         with st.chat_message("assistant", avatar="🤖"):
             with st.status("Thinking…", expanded=True) as status:
                 try:
                     st.write("Sending to backend…")
+                    payload: dict = {
+                        "message": user_input,
+                        "thread_id": st.session_state.thread_id or None,
+                    }
+                    if image_b64 and image_media_type:
+                        payload["image"] = image_b64
+                        payload["image_media_type"] = image_media_type
                     resp = httpx.post(
                         f"{BACKEND_URL}/api/chat",
-                        json={
-                            "message": user_input,
-                            "thread_id": st.session_state.thread_id or None,
-                        },
+                        json=payload,
                         timeout=60.0,
                     )
                     if resp.status_code == 200:
